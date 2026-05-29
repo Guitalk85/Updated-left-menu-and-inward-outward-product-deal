@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BFC — Inward / Outward Deals</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; padding: 24px; }
+
+  h2.section-label { font-size: 12px; color: #888; margin-bottom: 10px; font-weight: 500; }
+
+  /* ── Shared ── */
+  .screen {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 12px;
+    overflow: hidden;
+    max-width: 960px;
+    margin-bottom: 32px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+  }
+  .topbar {
+    background: #1B5E37;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    height: 44px;
+  }
+  .topbar-logo { color: #fff; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .topbar-loc { color: rgba(255,255,255,0.85); font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  .topbar-avatar { width: 28px; height: 28px; border-radius: 50%; background: rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 600; }
+  .layout { display: flex; min-height: 480px; }
+
+  /* ── Sidebar ── */
+  .sidebar { width: 160px; background: #1B5E37; padding: 8px 0; flex-shrink: 0; }
+  .s-section {
+    color: rgba(255,255,255,0.4);
+    font-size: 9px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    padding: 8px 12px 3px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .s-sub { font-size: 8px; color: rgba(255,255,255,0.3); padding: 6px 12px 3px; text-transform: uppercase; letter-spacing: 0.06em; }
+  .s-item {
+    color: rgba(255,255,255,0.78);
+    font-size: 12px;
+    padding: 7px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+  .s-item:hover { background: rgba(255,255,255,0.08); }
+  .s-item.active { background: rgba(255,255,255,0.18); color: #fff; }
+  .s-divider { height: 1px; background: rgba(255,255,255,0.1); margin: 4px 0; }
+
+  /* ── List page ── */
+  .content { flex: 1; }
+  .content-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid #eee;
+  }
+  .content-header h1 { font-size: 18px; font-weight: 600; color: #1a1a1a; }
+  .create-btn {
+    background: #1B5E37;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .create-btn:hover { background: #154d2d; }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    border-bottom: 1px solid #eee;
+  }
+  .filter-btn {
+    border: 1px solid #d0d0d0;
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    color: #555;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    background: #fff;
+  }
+  .filter-count {
+    background: #1B5E37;
+    color: #fff;
+    border-radius: 50%;
+    width: 17px;
+    height: 17px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+  .search-box {
+    flex: 1;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: #aaa;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .total { font-size: 12px; color: #888; white-space: nowrap; }
+
+  /* filter chips */
+  .chip-row { padding: 8px 20px; border-bottom: 1px solid #eee; display: flex; gap: 8px; align-items: center; }
+  .chip {
+    border-radius: 20px;
+    padding: 5px 14px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: none;
+    font-family: inherit;
+  }
+  .chip-all { background: #1B5E37; color: #fff; }
+  .chip-all:hover { background: #154d2d; }
+  .chip-inward { background: #f0f9f4; color: #1B5E37; border: 1px solid #c3e6d1; }
+  .chip-inward:hover { background: #ddf0e8; }
+  .chip-inward.selected { background: #1B5E37; color: #fff; border-color: #1B5E37; }
+  .chip-outward { background: #eef4fc; color: #185FA5; border: 1px solid #b8d4f0; }
+  .chip-outward:hover { background: #ddeaf8; }
+  .chip-outward.selected { background: #185FA5; color: #fff; border-color: #185FA5; }
+  .chip-sep { color: #d0d0d0; margin: 0 2px; }
+  .chip-status { background: #fff; color: #555; border: 1px solid #d0d0d0; }
+
+  /* table */
+  table { width: 100%; border-collapse: collapse; }
+  th {
+    text-align: left;
+    font-size: 11px;
+    font-weight: 500;
+    color: #888;
+    padding: 9px 16px;
+    border-bottom: 1px solid #eee;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td {
+    padding: 10px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    font-size: 12.5px;
+    color: #1a1a1a;
+    vertical-align: top;
+  }
+  tr:hover td { background: #fafafa; }
+  .party-link { color: #1B5E37; font-size: 12px; }
+  .party-sub { color: #aaa; font-size: 11px; margin-top: 2px; }
+  .badge-active { background: #e6f4ec; color: #1B5E37; font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 600; }
+  .badge-in { background: #EAF3DE; color: #3B6D11; font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 600; display: inline-block; }
+  .badge-out { background: #E6F1FB; color: #185FA5; font-size: 10px; padding: 2px 8px; border-radius: 4px; font-weight: 600; display: inline-block; }
+  .deal-id { color: #aaa; font-size: 11.5px; margin-top: 4px; }
+
+  /* ── Create form ── */
+  .form-nav {
+    padding: 12px 32px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #555;
+  }
+  .back-arrow { font-size: 18px; color: #555; cursor: pointer; line-height: 1; }
+  .form-body { flex: 1; display: flex; flex-direction: column; }
+  .form-content { flex: 1; padding: 24px 32px; }
+  .form-title { font-size: 20px; font-weight: 600; color: #1a1a1a; margin-bottom: 20px; }
+
+  /* radio cards */
+  .radio-group { display: flex; gap: 12px; margin-bottom: 24px; }
+  .radio-card {
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    padding: 14px 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 180px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .radio-card:hover { border-color: #1B5E37; }
+  .radio-card.selected { border: 2px solid #1B5E37; background: #f0f9f4; }
+  .radio-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #1B5E37;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .radio-dot-inner { width: 9px; height: 9px; border-radius: 50%; background: #1B5E37; }
+  .radio-dot-empty { width: 18px; height: 18px; border-radius: 50%; border: 2px solid #d0d0d0; flex-shrink: 0; }
+  .radio-label { font-size: 13.5px; font-weight: 500; color: #1a1a1a; }
+  .radio-hint { font-size: 11px; margin-top: 2px; }
+  .radio-hint-selected { color: #3B6D11; }
+  .radio-hint-default { color: #aaa; }
+
+  /* form sections */
+  .section-divider { border: none; border-top: 1px solid #eee; margin: 20px 0; }
+  .section-title { font-size: 14px; font-weight: 600; color: #1a1a1a; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .section-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #1B5E37;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .sub-label { font-size: 12px; color: #666; margin-bottom: 10px; margin-top: 4px; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .form-field {
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    color: #aaa;
+    background: #fff;
+    font-family: inherit;
+  }
+  .form-field-filled {
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    color: #1a1a1a;
+    background: #fff;
+    font-family: inherit;
+  }
+
+  /* form footer */
+  .form-footer {
+    border-top: 1px solid #eee;
+    padding: 14px 32px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    background: #fff;
+  }
+  .btn-cancel {
+    border: 1px solid #d0d0d0;
+    border-radius: 6px;
+    padding: 9px 22px;
+    font-size: 13px;
+    color: #555;
+    background: #f5f5f5;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-cancel:hover { background: #ebebeb; }
+  .btn-save {
+    background: #1B5E37;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 9px 22px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-save:hover { background: #154d2d; }
+
+  /* SVG icons inline */
+  .icon { display: inline-block; vertical-align: middle; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════
+     SCREEN 1 — LIST PAGE
+══════════════════════════════════════════ -->
+<h2 class="section-label">List page — Inward / Outward Deals</h2>
+<div class="screen">
+  <div class="topbar">
+    <div class="topbar-logo">
+      <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+      BiofuelCircle
+    </div>
+    <div class="topbar-loc">
+      <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+      Gokavaram Biomass Bank, Rajahmundry
+      <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+    <div style="display:flex;gap:14px;align-items:center">
+      <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <div class="topbar-avatar">G</div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="s-item"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Home</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Biomass <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="s-sub">Service Deals</div>
+      <div class="s-item">Aggregation</div>
+      <div class="s-item">Labour</div>
+      <div class="s-item">Transport</div>
+      <div class="s-item">Equipment Rental</div>
+      <div class="s-sub">Product Deals</div>
+      <div class="s-item">Walk-in / Pick-up</div>
+      <div class="s-item active">Inward / Outward</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Operations <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="s-item">Aggregation Plan</div>
+      <div class="s-item">Scheduling</div>
+      <div class="s-item">Ledger</div>
+      <div class="s-item">Fuel</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Deliveries <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="s-item">Delivery Planning</div>
+      <div class="s-item">Inward</div>
+      <div class="s-item">Outward</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Settlement <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+    </div>
+
+    <div class="content">
+      <div class="content-header">
+        <h1>Inward / Outward Deals</h1>
+        <button class="create-btn">
+          <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Create Deal
+        </button>
+      </div>
+
+      <div class="toolbar">
+        <button class="filter-btn">
+          <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
+          Filters <span class="filter-count">1</span>
+        </button>
+        <div class="search-box">
+          <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#aaa" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          Deal Id, Seller Name, Buyer Name
+        </div>
+        <div class="total">Total Deals: 5</div>
+      </div>
+
+      <div class="chip-row">
+        <button class="chip chip-all">All</button>
+        <button class="chip chip-inward">
+          <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 19 19 12"/></svg>
+          Inward
+        </button>
+        <button class="chip chip-outward">
+          <svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 5 5 12"/></svg>
+          Outward
+        </button>
+        <span class="chip-sep">|</span>
+        <button class="chip chip-status">Active <svg class="icon" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#555" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Deal Type / ID</th>
+            <th>Seller</th>
+            <th>Buyer</th>
+            <th>Product</th>
+            <th>Qty / Rate</th>
+            <th>Start / End Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="badge-out">Outward</span><div class="deal-id">1268</div></td>
+            <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">N/A</div></td>
+            <td><div class="party-link">Sanket Mane Company</div><div class="party-sub">N/A</div></td>
+            <td>Rice Straw</td>
+            <td>100,000.00 MT<br>₹4,983.00</td>
+            <td>20 Feb 2026<br>20 Feb 2044</td>
+            <td><span class="badge-active">ACTIVE</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge-in">Inward</span><div class="deal-id">3325</div></td>
+            <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">N/A</div></td>
+            <td><div class="party-link">Humming Whale Products</div><div class="party-sub">N/A</div></td>
+            <td>Sugarcane Bagasse</td>
+            <td>5,000.00 MT<br>₹3,200.00</td>
+            <td>11 May 2026<br>30 Jun 2026</td>
+            <td><span class="badge-active">ACTIVE</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge-out">Outward</span><div class="deal-id">1136</div></td>
+            <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">123456</div></td>
+            <td><div class="party-link">loc1</div><div class="party-sub">1252765209</div></td>
+            <td>Cotton Stalk</td>
+            <td>10,000.00 MT<br>₹1,000.00</td>
+            <td>09 Feb 2026<br>09 Feb 2052</td>
+            <td><span class="badge-active">ACTIVE</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge-in">Inward</span><div class="deal-id">1079</div></td>
+            <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">240904721</div></td>
+            <td><div class="party-link">Reliance Bio Energy Ltd</div><div class="party-sub">12345</div></td>
+            <td>Rice Straw</td>
+            <td>7,500.00 MT<br>₹3,000.00</td>
+            <td>21 Jan 2026<br>19 Sep 2026</td>
+            <td><span class="badge-active">ACTIVE</span></td>
+          </tr>
+          <tr>
+            <td><span class="badge-out">Outward</span><div class="deal-id">1054</div></td>
+            <td><div class="party-link">BFC Supply Private Ltd</div><div class="party-sub">1234</div></td>
+            <td><div class="party-link">Reliance Bio Energy Ltd</div><div class="party-sub">N/A</div></td>
+            <td>Rice Straw</td>
+            <td>5,000.00 MT<br>₹3,000.00</td>
+            <td>01 Jan 2026<br>03 Jun 2026</td>
+            <td><span class="badge-active">ACTIVE</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     SCREEN 2 — CREATE DEAL FORM
+══════════════════════════════════════════ -->
+<h2 class="section-label">Create deal form — radio at top, defaulted to Inward</h2>
+<div class="screen">
+  <div class="topbar">
+    <div class="topbar-logo">
+      <svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+      BiofuelCircle
+    </div>
+    <div class="topbar-loc">
+      <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><path d="M12 2a7 7 0 0 1 7 7c0 5-7 13-7 13S5 14 5 9a7 7 0 0 1 7-7z"/><circle cx="12" cy="9" r="2.5"/></svg>
+      Gokavaram Biomass Bank, Rajahmundry
+    </div>
+    <div class="topbar-avatar">G</div>
+  </div>
+
+  <div class="layout">
+    <div class="sidebar">
+      <div class="s-item"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.8)" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> Home</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Biomass <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+      <div class="s-sub">Service Deals</div>
+      <div class="s-item">Aggregation</div>
+      <div class="s-item">Labour</div>
+      <div class="s-item">Transport</div>
+      <div class="s-item">Equipment Rental</div>
+      <div class="s-sub">Product Deals</div>
+      <div class="s-item">Walk-in / Pick-up</div>
+      <div class="s-item active">Inward / Outward</div>
+      <div class="s-divider"></div>
+      <div class="s-section">Operations <svg class="icon" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg></div>
+    </div>
+
+    <div class="form-body">
+      <div class="form-nav">
+        <span class="back-arrow">&#8592;</span>
+        Create Deal
+      </div>
+      <div class="form-content">
+        <div class="form-title">Create Deal</div>
+
+        <!-- Radio selection -->
+        <div class="radio-group" id="radioGroup">
+          <div class="radio-card selected" id="card-inward" onclick="selectDealType('inward')">
+            <div class="radio-dot" id="dot-inward"><div class="radio-dot-inner"></div></div>
+            <div>
+              <div class="radio-label">Inward Deal</div>
+              <div class="radio-hint radio-hint-selected" id="hint-inward">Buying from seller</div>
+            </div>
+          </div>
+          <div class="radio-card" id="card-outward" onclick="selectDealType('outward')">
+            <div class="radio-dot-empty" id="dot-outward"></div>
+            <div>
+              <div class="radio-label">Outward Deal</div>
+              <div class="radio-hint radio-hint-default" id="hint-outward">Selling to buyer</div>
+            </div>
+          </div>
+        </div>
+
+        <hr class="section-divider">
+
+        <div class="section-title"><span class="section-num">1</span> Parties Information</div>
+        <div class="sub-label">Buyer Information</div>
+        <div class="form-row">
+          <input class="form-field-filled" type="text" value="Humming Whale Product Innovations Pvt Ltd" readonly>
+          <input class="form-field" type="text" placeholder="Reference Number (optional)">
+        </div>
+        <div class="form-row">
+          <select class="form-field"><option>Billing Location</option></select>
+          <select class="form-field"><option>Shipping Location</option></select>
+        </div>
+
+        <div class="sub-label" style="margin-top:14px">Seller Information</div>
+        <div class="form-row">
+          <select class="form-field"><option>Seller</option></select>
+          <input class="form-field" type="text" placeholder="Reference Number (optional)">
+        </div>
+        <div class="form-row">
+          <select class="form-field"><option>Billing Location</option></select>
+          <select class="form-field"><option>Shipping Location</option></select>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-title"><span class="section-num">2</span> Deal Information</div>
+        <div class="form-row">
+          <input class="form-field" type="text" placeholder="Deal Date">
+          <select class="form-field"><option>Product</option></select>
+        </div>
+        <div class="form-row">
+          <input class="form-field" type="text" placeholder="Start Date">
+          <input class="form-field" type="text" placeholder="End Date">
+        </div>
+        <div class="form-row">
+          <input class="form-field" type="text" placeholder="Truck Size (MT)">
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-title"><span class="section-num">3</span> Quantity &amp; Quality</div>
+        <div class="form-row">
+          <select class="form-field"><option>Unit of Measurement</option></select>
+          <input class="form-field" type="text" placeholder="Total Quantity">
+        </div>
+        <div class="form-row">
+          <select class="form-field"><option>Quality Specifications</option></select>
+          <select class="form-field"><option>Quantity Measured At</option></select>
+        </div>
+
+        <hr class="section-divider">
+        <div class="section-title"><span class="section-num">4</span> Pricing &amp; Payment</div>
+        <div class="form-row">
+          <select class="form-field"><option>Unit of Measurement</option></select>
+          <input class="form-field" type="text" placeholder="₹ Pricing">
+        </div>
+        <div class="form-row">
+          <select class="form-field"><option>Payment Terms</option></select>
+          <select class="form-field"><option>Product Tax</option></select>
+        </div>
+
+      </div>
+      <div class="form-footer">
+        <button class="btn-cancel">Cancel</button>
+        <button class="btn-save" id="saveBtn">Save Inward Deal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function selectDealType(type) {
+  const isInward = type === 'inward';
+
+  document.getElementById('card-inward').className = 'radio-card' + (isInward ? ' selected' : '');
+  document.getElementById('card-outward').className = 'radio-card' + (!isInward ? ' selected' : '');
+
+  const dotInward = document.getElementById('dot-inward');
+  const dotOutward = document.getElementById('dot-outward');
+
+  dotInward.className = isInward ? 'radio-dot' : 'radio-dot-empty';
+  dotInward.innerHTML = isInward ? '<div class="radio-dot-inner"></div>' : '';
+
+  dotOutward.className = !isInward ? 'radio-dot' : 'radio-dot-empty';
+  dotOutward.innerHTML = !isInward ? '<div class="radio-dot-inner"></div>' : '';
+
+  document.getElementById('hint-inward').className = 'radio-hint ' + (isInward ? 'radio-hint-selected' : 'radio-hint-default');
+  document.getElementById('hint-outward').className = 'radio-hint ' + (!isInward ? 'radio-hint-selected' : 'radio-hint-default');
+
+  document.getElementById('saveBtn').textContent = isInward ? 'Save Inward Deal' : 'Save Outward Deal';
+}
+</script>
+
+</body>
+</html>
